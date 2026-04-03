@@ -19,9 +19,45 @@ st.markdown("""
         display: flex; flex-direction: column; align-items: center; justify-content: center;
     }
     .badge-safe { background-color: rgba(0, 255, 0, 0.1); color: #00ff00; padding: 2px 8px; border-radius: 4px; font-size: 12px; border: 1px solid #00ff00;}
+    .badge-suspicious { background-color: rgba(255, 212, 59, 0.12); color: #ffd43b; padding: 2px 8px; border-radius: 4px; font-size: 12px; border: 1px solid #ffd43b;}
     .badge-flagged { background-color: rgba(255, 0, 0, 0.1); color: #ff4b4b; padding: 2px 8px; border-radius: 4px; font-size: 12px; border: 1px solid #ff4b4b;}
     .url-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; align-items: center;}
     .url-text { word-break: break-all; margin-right: 10px; color: #ccc;}
+    div[data-testid="stButton"] > button[kind="primary"] {
+        border: 1px solid rgba(80, 120, 255, 0.55) !important;
+        transition: box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    div[data-testid="stButton"] > button[kind="primary"]:hover {
+        border-color: #4f8bff !important;
+        box-shadow: 0 0 0 2px rgba(79, 139, 255, 0.42), 0 0 24px rgba(79, 139, 255, 0.52) !important;
+    }
+    div[data-testid="stTextArea"] {
+        margin-top: -2px;
+        position: relative;
+        z-index: 1;
+        overflow: visible !important;
+    }
+    div[data-testid="stTextArea"]:focus-within {
+        z-index: 25;
+    }
+    div[data-testid="stTextArea"] > div {
+        overflow: visible !important;
+    }
+    div[data-testid="stTextArea"] textarea {
+        min-height: 468px !important;
+        height: 468px !important;
+        resize: none !important;
+        border-radius: 14px !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        background: #111723 !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), 0 10px 30px rgba(0,0,0,0.18) !important;
+    }
+    div[data-testid="stTextArea"] textarea:focus,
+    div[data-testid="stTextArea"] textarea:focus-visible {
+        outline: none !important;
+        border-color: rgba(255, 255, 255, 0.14) !important;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), 0 10px 30px rgba(0,0,0,0.18) !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -29,15 +65,17 @@ if "step" not in st.session_state:
     st.session_state.step = "input"
 
 if st.session_state.step == "input":
-    st.write("<br><br>", unsafe_allow_html=True)
-    
     with st.container(border=True):
-        st.markdown("<h3 style='text-align: center;'>Phishing Detector</h3>", unsafe_allow_html=True)
-        st.markdown("<p style='text-align: center; color: #888; font-size: 14px;'>Analyze suspicious email content.</p>", unsafe_allow_html=True)
-        
-        email_content = st.text_area("Email Input Area", placeholder="Paste Email Here...", height=200, label_visibility="collapsed")
-        
-        if st.button("ANALYZE NOW", type="primary", use_container_width=True):
+        header_left, header_right = st.columns([6, 1], vertical_alignment="bottom")
+        with header_left:
+            st.markdown("<h3 style='margin-bottom: 0;'>Phishing Detector</h3>", unsafe_allow_html=True)
+            st.markdown("<p style='color: #888; font-size: 14px; margin-top: 0;'>Analyze suspicious email content.</p>", unsafe_allow_html=True)
+        with header_right:
+            analyze_now = st.button("ANALYZE NOW", type="primary", use_container_width=True)
+
+        email_content = st.text_area("Email Input Area", placeholder="Paste Email Here...", height=468, label_visibility="collapsed")
+
+        if analyze_now:
             if email_content:
                 st.session_state.raw_email = email_content
                 st.session_state.step = "analyzing"
@@ -71,8 +109,9 @@ elif st.session_state.step == "results":
         with col1:
             with st.container(border=True):
                 st.markdown("⚠️ **RISK ASSESSMENT**")
-                
+
                 classification = data.get('classification', data['risk_level'])
+                stacked_scores = data.get('stacked_scores', {})
                 circle_css = f"""
                 <div style="display: flex; align-items: center; justify-content: center; margin-top: 10px;">
                     <div style="width: 120px; height: 120px; border-radius: 50%; background: conic-gradient({data['color']} {data['risk_score']}%, #333 0); display: flex; align-items: center; justify-content: center; border: 5px solid #1e232f; margin: 0 auto;">
@@ -84,15 +123,37 @@ elif st.session_state.step == "results":
                 """
                 st.markdown(circle_css, unsafe_allow_html=True)
                 st.markdown(f"<p style='text-align: center; color: {data['color']}; font-weight: bold; margin-top: 10px;'>{classification}</p>", unsafe_allow_html=True)
+                st.markdown(
+                    f"<p style='font-size: 12px; color: #ccc; margin-bottom: 2px;'>Fused Score: <span style='color:{data['color']}; font-weight:700;'>{stacked_scores.get('fused_risk_score', data['risk_score'])}%</span></p>",
+                    unsafe_allow_html=True,
+                )
+                st.markdown(
+                    f"<p style='font-size: 12px; color: #ccc; margin-bottom: 2px;'>BERT NLP: {stacked_scores.get('bert_nlp_risk_score', 0):.2f}% | MobileNetV2: {stacked_scores.get('mobilenet_vision_risk_score', 0):.2f}% | URL Analyzer: {stacked_scores.get('url_analyzer_risk_score', 0):.2f}%</p>",
+                    unsafe_allow_html=True,
+                )
 
         with col2:
             with st.container(border=True):
-                st.markdown("☑️ **NLP ANALYSIS FINDINGS**")
+                st.markdown("☑️ **NLP ANALYSIS**")
+                nlp_summary = data.get('nlp_summary', {})
+                nlp_score = nlp_summary.get('bert_nlp_risk_score', 0.0)
+                nlp_assessment = nlp_summary.get('assessment', 'SAFE')
+                nlp_assessment_color = "#ff4b4b" if nlp_assessment == "DANGER" else "#ffd43b" if nlp_assessment == "SUSPICIOUS" else "#00ff00"
+                st.markdown(
+                    f"<p style='font-size: 13px; color: #ccc; margin-bottom: 4px;'>BERT NLP Risk Score: <span style='font-weight:700; color:{nlp_assessment_color};'>{nlp_score:.2f}%</span></p>",
+                    unsafe_allow_html=True,
+                )
+                st.markdown(
+                    f"<p style='font-size: 13px; color: #ccc; margin-bottom: 8px;'>Assessment: <span style='font-weight:700; color:{nlp_assessment_color};'>{nlp_assessment}</span></p>",
+                    unsafe_allow_html=True,
+                )
                 findings = data.get('nlp_findings', [])
                 sentiment_finding = None
 
                 for finding in findings:
                     finding_text = str(finding).strip()
+                    if "suspicious url structure score" in finding_text.lower():
+                        continue
                     if "sentiment" in finding_text.lower():
                         sentiment_finding = finding_text
                         continue
@@ -103,39 +164,29 @@ elif st.session_state.step == "results":
                         unsafe_allow_html=True,
                     )
 
-                if sentiment_finding:
-                    raw_sentiment = sentiment_finding.split(":", 1)[1].strip() if ":" in sentiment_finding else sentiment_finding
-                    raw_lower = raw_sentiment.lower()
-                    finding_lower = sentiment_finding.lower()
-
-                    if any(token in raw_lower for token in ["danger", "fear"]) or "high sentiment" in finding_lower:
-                        sentiment_value = "DANGER"
-                    elif any(token in raw_lower for token in ["caution", "medium", "moderate"]):
-                        sentiment_value = "CAUTION"
-                    elif any(token in raw_lower for token in ["safe", "normal", "low"]):
-                        sentiment_value = "SAFE"
-                    else:
-                        sentiment_value = raw_sentiment.upper()
-
-                    sentiment_color = {
-                        "SAFE": "#00ff00",
-                        "CAUTION": "#ffd43b",
-                        "DANGER": "#ff4b4b",
-                    }.get(sentiment_value, "#ccc")
-                    st.markdown(
-                        f"<p style='color: #ccc; margin-bottom: 5px; font-size: 14px;'>• Sentiment: <span style='color: {sentiment_color}; font-weight: 700;'>{sentiment_value or sentiment_finding}</span></p>",
-                        unsafe_allow_html=True,
-                    )
+                # Intentionally suppressing explicit Sentiment display in NLP ANALYSIS tile.
 
         with col1:
             with st.container(border=True):
-                st.markdown("🔗 **EXTRACTED URLs**")
+                st.markdown("🔗 **EXTRACTED URLs ANALYSIS**")
+                url_summary = data.get('url_summary', {})
+                url_score = float(url_summary.get('url_analyzer_risk_score', 0.0))
+                url_assessment = url_summary.get('assessment', 'SAFE')
+                url_color = "#ff4b4b" if url_assessment == "DANGER" else "#ffd43b" if url_assessment == "SUSPICIOUS" else "#00ff00"
                 overall_classification = str(data.get('classification', data.get('risk_level', ''))).upper()
-                is_phishing_attempt = "PHISHING ATTEMPT" in overall_classification
+                is_dangerous_email = "DANGER" in overall_classification
                 email_is_hard_flagged = (
-                    data.get('risk_score', 0) >= 60
-                    or "PHISHING" in overall_classification
+                    data.get('risk_score', 0) > 50
                     or "DANGER" in overall_classification
+                )
+
+                st.markdown(
+                    f"<p style='font-size: 12px; color: #ccc; margin-bottom: 2px;'>URL Analyzer Risk Score: <span style='font-weight:700; color:{url_color};'>{url_score:.2f}%</span></p>",
+                    unsafe_allow_html=True,
+                )
+                st.markdown(
+                    f"<p style='font-size: 12px; color: #ccc; margin-bottom: 8px;'>Assessment: <span style='font-weight:700; color:{url_color};'>{url_assessment}</span></p>",
+                    unsafe_allow_html=True,
                 )
 
                 with st.container(height=181):
@@ -143,10 +194,16 @@ elif st.session_state.step == "results":
                         st.markdown("<p style='color: #888; font-size: 14px;'>No URLs found in email.</p>", unsafe_allow_html=True)
                     else:
                         for i, url_obj in enumerate(data['extracted_urls']):
-                            # If email is PHISHING ATTEMPT, all URLs are DANGER.
-                            effective_status = "DANGER" if is_phishing_attempt else url_obj['status']
-                            badge_class = "badge-flagged" if effective_status == "DANGER" else "badge-safe"
+                            # If overall email is DANGER, all URLs are treated as DANGER.
+                            effective_status = "DANGER" if is_dangerous_email else url_obj['status']
+                            if effective_status == "DANGER":
+                                badge_class = "badge-flagged"
+                            elif effective_status == "SUSPICIOUS":
+                                badge_class = "badge-suspicious"
+                            else:
+                                badge_class = "badge-safe"
                             status_text = effective_status
+                            indiv_url_score = float(url_obj.get('url_risk_score', 0.0))
                             full_url = url_obj.get('full_url', url_obj['url'])
                             safe_display_url = html.escape(url_obj['url'])
                             # Break auto-link detection for DANGER while keeping visual text readable.
@@ -159,7 +216,7 @@ elif st.session_state.step == "results":
                                         f"<a href='{full_url}' target='_blank' style='color: #00ff00; text-decoration: underline; word-break: break-all;'>{i+1}. {url_obj['url']}</a>",
                                         unsafe_allow_html=True
                                     )
-                                elif effective_status == "DANGER" or email_is_hard_flagged or is_phishing_attempt:
+                                elif effective_status == "DANGER" or email_is_hard_flagged or is_dangerous_email:
                                     st.markdown(
                                         f"<span style='color: #888; word-break: break-all;'>{i+1}. {danger_plain_text}</span>",
                                         unsafe_allow_html=True
@@ -170,13 +227,17 @@ elif st.session_state.step == "results":
                                         unsafe_allow_html=True
                                     )
                             with col_status:
-                                st.markdown(f"<span class='{badge_class}' style='display: inline-block;'>{status_text}</span>", unsafe_allow_html=True)
+                                st.markdown(
+                                    f"<span class='{badge_class}' style='display: inline-block; margin-bottom: 3px;'>{status_text}</span><br><span style='color:#aaa; font-size:11px;'>{indiv_url_score:.2f}%</span>",
+                                    unsafe_allow_html=True,
+                                )
 
         with col2:
             with st.container(border=True):
                 st.markdown("👁️ **VISION ANALYSIS**")
                 vision_summary = data.get('vision_summary', {})
                 avg_vision_risk = vision_summary.get('avg_vision_risk', 0)
+                vision_assessment = vision_summary.get('assessment', 'SAFE')
 
                 captured_items = [
                     obj for obj in data.get('extracted_urls', []) if obj.get('screenshot_path')
@@ -195,11 +256,17 @@ elif st.session_state.step == "results":
                     st.session_state[carousel_key] = current_index
 
                     current_item = captured_items[current_index]
-                    risk_color = "#ff4b4b" if avg_vision_risk >= 60 else "#ffd43b" if avg_vision_risk >= 40 else "#00ff00"
+                    risk_color = "#ff4b4b" if vision_assessment == "DANGER" else "#ffd43b" if vision_assessment == "SUSPICIOUS" else "#00ff00"
+                    current_vision_score = float(current_item.get('vision_risk_score', avg_vision_risk))
+                    current_vision_assessment = "DANGER" if current_vision_score > 50 else ("SUSPICIOUS" if current_vision_score >= 25 else "SAFE")
 
-                    with st.container(height=280):
+                    with st.container(height=373):
                         st.markdown(
-                            f"<p style='font-size: 12px; color: {risk_color}; margin-bottom: 6px;'><em>Vision Analysis Score: {avg_vision_risk}%</em> &nbsp; <span style='color: #888;'>({len(captured_items)} screenshots)</span></p>",
+                            f"<p style='font-size: 12px; color: {risk_color}; margin-bottom: 2px;'><em>MobileNetV2 Vision Risk Score: {avg_vision_risk:.2f}%</em></p>",
+                            unsafe_allow_html=True,
+                        )
+                        st.markdown(
+                            f"<p style='font-size: 12px; color: #ccc; margin-bottom: 6px;'>Assessment: <span style='font-weight:700; color:{risk_color};'>{vision_assessment}</span> &nbsp; <span style='color: #888;'>({len(captured_items)} screenshots)</span></p>",
                             unsafe_allow_html=True,
                         )
                         nav_left, nav_center, nav_right = st.columns([1, 6, 1], vertical_alignment="center")
@@ -214,13 +281,17 @@ elif st.session_state.step == "results":
                                 caption=f"Screenshot {current_index + 1} of {len(captured_items)}",
                                 width="content",
                             )
+                            st.markdown(
+                                f"<p style='font-size: 12px; color: #ccc; margin-top: 2px;'>Individual Vision Score: <span style='font-weight:700; color:{'#ff4b4b' if current_vision_assessment == 'DANGER' else '#ffd43b' if current_vision_assessment == 'SUSPICIOUS' else '#00ff00'};'>{current_vision_score:.2f}%</span> &nbsp; Assessment: <span style='font-weight:700;'>{current_vision_assessment}</span></p>",
+                                unsafe_allow_html=True,
+                            )
                         with nav_right:
                             next_disabled = current_index >= len(captured_items) - 1
                             if st.button("▶", key="vision_next", disabled=next_disabled, use_container_width=True):
                                 st.session_state[carousel_key] = min(len(captured_items) - 1, current_index + 1)
                                 st.rerun()
                 else:
-                    with st.container(height=280):
+                    with st.container(height=430):
                         st.markdown("<p style='color: #888; font-size: 14px; text-align: center;'>No screenshot available</p>", unsafe_allow_html=True)
 
     st.write("<br>", unsafe_allow_html=True)
